@@ -18,6 +18,8 @@ class MessengerServer {
 
     private final FileWriterService fileWriter;
 
+    private final HeartbeatScheduler heartbeatScheduler;
+
     private volatile boolean running = true;
 
     private MessengerServer(int port) {
@@ -26,11 +28,13 @@ class MessengerServer {
         this.connectionManager = new ConnectionManager();
         this.messageProcessor = new MessageProcessor(connectionManager);
         this.fileWriter = new FileWriterService();
+        this.heartbeatScheduler = new HeartbeatScheduler(connectionManager);
     }
 
     public void start() {
+        heartbeatScheduler.start();
         try {
-            serverSocket = new ServerSocket(this.port);
+            serverSocket = new ServerSocket(port);
             System.out.println("Server gestartet auf Port " + port);
 
             while (running) {
@@ -62,6 +66,7 @@ class MessengerServer {
         connectionManager.disconnectAll();
         clientPool.shutdownNow();
         fileWriter.shutdown();
+        heartbeatScheduler.shutdown();
     }
 
     static void main() {

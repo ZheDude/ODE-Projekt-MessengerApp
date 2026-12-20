@@ -32,7 +32,18 @@ public class ClientHandler implements Runnable {
     private final BlockingQueue<ChatMessage> outgoingMessages = new LinkedBlockingQueue<>(500);
 
     private volatile boolean running = true;
-    private volatile long lastHeartbeat;
+    private volatile long lastHeartbeat = System.nanoTime();
+
+    public String getClientId() {
+        return clientId;
+    }
+
+    public void updateLastHeartbeat(long timeNow){
+        this.lastHeartbeat = timeNow;
+    }
+    public long getLastHeartbeat(){
+        return lastHeartbeat;
+    }
 
     private final String clientId = UUID.randomUUID().toString();
 
@@ -49,11 +60,13 @@ public class ClientHandler implements Runnable {
         this.input = new DataInputStream(socket.getInputStream());
         this.output = new DataOutputStream(socket.getOutputStream());
 
-        connectionManager.addClient(clientId, this);
+        connectionManager.addClient(this);
     }
 
     @Override
     public void run() {
+
+        /*Spaltet die Aufgabe des Lesens und Schreibens in 2 Threads auf.*/
         Thread writerThread = new Thread(
                 this::writeMessages,
                 "Writer-" + clientId
@@ -62,7 +75,7 @@ public class ClientHandler implements Runnable {
         writerThread.start();
 
         try {
-            while (running ) {
+            while (running) {
                 int length = input.readInt();
                 if (length <= 0 || length > MAX_MESSAGE_SIZE) {
                     throw new IOException("Ungültige Nachrichtenlänge");
@@ -74,13 +87,21 @@ public class ClientHandler implements Runnable {
                 messageProcessor.process(message, this);
             }
         } catch (IOException e) {
-            throw new RuntimeException(e);
+            System.out.println("Client getrennt: " + clientId);
+        } finally {
+            disconnect();
+
+            try {
+                writerThread.join(2000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
         }
     }
 
-    private void writeMessages(){
+    private void writeMessages() {
         try {
-            while(running) {
+            while (running) {
                 ChatMessage message = outgoingMessages.take();
                 byte[] data = mapper.writeValueAsBytes(message);
                 if (data.length > MAX_MESSAGE_SIZE) {
@@ -97,17 +118,26 @@ public class ClientHandler implements Runnable {
         }
     }
 
+    public boolean sendMessage(ChatMessage message) {
+        return running && outgoingMessages.offer(message);
+    }
+
 
     public void disconnect() {
         if (!running) {
             return;
         }
         running = false;
-
+        connectionManager.removeClient(clientId, this);
         try {
             socket.close();
         } catch (IOException e) {
             System.out.println(e.getMessage());
         }
+    }
+
+    @Override
+    public String toString() {
+        return this.getClientId();
     }
 }

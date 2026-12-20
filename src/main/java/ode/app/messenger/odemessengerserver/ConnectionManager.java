@@ -1,19 +1,24 @@
 package ode.app.messenger.odemessengerserver;
 
+import java.util.Collection;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class ConnectionManager {
 
     private final ConcurrentHashMap
-            <String /*userID*/, ClientHandler /*ClientHandler*/>
+            <String /*clientID*/, ClientHandler /*ClientHandler*/>
             clients = new ConcurrentHashMap<>();
 
-    public void addClient(String userID, ClientHandler handler) {
-        clients.put(userID, handler);
+    public void addClient(ClientHandler handler) {
+        clients.put(handler.getClientId(), handler);
     }
 
     public void removeClient(String userID, ClientHandler handler){
-        clients.remove(userID, handler);
+        clients.remove(handler.getClientId(), handler);
+    }
+
+    public Collection<ClientHandler> getAllClients(){
+        return clients.values();
     }
 
     public void disconnectAll() {
