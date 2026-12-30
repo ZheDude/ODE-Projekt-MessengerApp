@@ -3,6 +3,7 @@ package ode.app.messenger.odemessengerapp.MessengerConnections;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import ode.app.messenger.odemessengerapp.common.ChatMessage;
 import ode.app.messenger.odemessengerapp.common.MessageType;
+import ode.app.messenger.odemessengerapp.common.User;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -44,9 +45,9 @@ public class MessengerClient {
                     null, null, null
             );
 
-    public MessengerClient(String userId, String username, String host, int port) {
-        this.userId = userId;
-        this.username = username;
+    public MessengerClient(User user, String host, int port) {
+        this.userId = user.getUserId();
+        this.username = user.getUsername();
         this.host = host;
         this.port = port;
     }
@@ -145,7 +146,6 @@ public class MessengerClient {
                 break;
 
             case PING:
-                //System.out.println(username + " received PING");
                 sendPong();
                 break;
 
@@ -155,10 +155,6 @@ public class MessengerClient {
                                 + message.getSenderId()
                                 + ": " + message.getContent()
                 );
-                break;
-
-            case PONG:
-                System.out.println(username + " received PONG");
                 break;
 
             case DISCONNECT:
@@ -244,7 +240,6 @@ public class MessengerClient {
                 null,
                 content
         );
-        System.out.println("Message to send: " + message);
         outgoingMessages.offer(message);
     }
 
@@ -328,26 +323,14 @@ public class MessengerClient {
     }
 
     public static void main(String[] args) throws InterruptedException {
-        MessengerClient clientA = new MessengerClient(
-                "userid-01",
-                "Max",
-                "localhost",
-                8081
-        );
+        User userA = new User("userid-01", "Max");
+        MessengerClient clientA = new MessengerClient(userA, "localhost", 8081);
 
-        MessengerClient clientB = new MessengerClient(
-                "userid-02",
-                "Lisa",
-                "localhost",
-                8081
-        );
+        User userB = new User("userid-02", "Lisa");
+        MessengerClient clientB = new MessengerClient(userB, "localhost", 8081);
 
-        MessengerClient clientC = new MessengerClient(
-                "userid-03",
-                "Tom",
-                "localhost",
-                8081
-        );
+        User userC = new User("userid-03", "Tom");
+        MessengerClient clientC = new MessengerClient(userC, "localhost", 8081);
 
         // Connect all clients
         clientA.connect();
@@ -358,6 +341,7 @@ public class MessengerClient {
 
         // Send some test messages
         clientA.sendMessage("conversation-001", "Hello everyone!");
+        Thread.sleep(500);
         clientB.sendMessage("conversation-001", "Hey Max!");
 
         Thread.sleep(1000);

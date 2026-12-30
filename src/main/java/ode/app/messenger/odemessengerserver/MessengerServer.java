@@ -1,5 +1,7 @@
 package ode.app.messenger.odemessengerserver;
 
+import ode.app.messenger.odemessengerapp.common.ConversationRepository;
+
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -20,13 +22,16 @@ class MessengerServer {
 
     private final HeartbeatScheduler heartbeatScheduler;
 
+    private final ConversationRepository conversationRepository;
+
     private volatile boolean running = true;
 
     private MessengerServer(int port) {
         this.port = port;
         this.clientPool = Executors.newCachedThreadPool();
         this.connectionManager = new ConnectionManager();
-        this.messageProcessor = new MessageProcessor(connectionManager);
+        this.conversationRepository = new ConversationRepository();
+        this.messageProcessor = new MessageProcessor(connectionManager, conversationRepository);
         this.fileWriter = new FileWriterService();
         this.heartbeatScheduler = new HeartbeatScheduler(connectionManager);
     }

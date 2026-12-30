@@ -24,7 +24,6 @@ public class ConnectionManager {
     }
 
     public ClientHandler getSessionByUserId(String userId) {
-
         return sessions.values()
                 .stream()
                 .filter(handler ->
