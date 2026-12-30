@@ -145,7 +145,7 @@ public class MessengerClient {
                 break;
 
             case PING:
-                System.out.println(username + " received PING");
+                //System.out.println(username + " received PING");
                 sendPong();
                 break;
 
@@ -240,11 +240,11 @@ public class MessengerClient {
                 MessageType.CHAT_MESSAGE,
                 UUID.randomUUID().toString(),
                 conversationId,
-                null,
+                this.userId,
                 null,
                 content
         );
-
+        System.out.println("Message to send: " + message);
         outgoingMessages.offer(message);
     }
 

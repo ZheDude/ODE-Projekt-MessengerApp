@@ -2,6 +2,7 @@ package ode.app.messenger.odemessengerserver;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import ode.app.messenger.odemessengerapp.common.ChatMessage;
+import ode.app.messenger.odemessengerapp.common.MessageType;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -107,7 +108,10 @@ public class ClientHandler implements Runnable {
                 if (data.length > MAX_MESSAGE_SIZE) {
                     throw new IOException("Nachricht zu groß");
                 }
-                System.out.println("Message to write: " + message);
+                if (message.getType() != MessageType.PING && message.getType() != MessageType.LOGIN_SUCCESS) {
+                    System.out.println("Message to write: " + message);
+
+                }
                 output.writeInt(data.length);
                 output.write(data);
                 output.flush();
