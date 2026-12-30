@@ -21,6 +21,7 @@ public class MessageProcessor {
     }
 
     private void handlePong(ChatMessage message, ClientHandler sender) {
+        System.out.println("Recieved Message: " + message);
         sender.updateLastHeartbeat(System.nanoTime());
     }
 

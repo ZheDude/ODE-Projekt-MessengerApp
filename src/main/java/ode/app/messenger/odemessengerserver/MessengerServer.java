@@ -40,7 +40,6 @@ class MessengerServer {
             while (running) {
                 Socket socket = serverSocket.accept();
                 ClientHandler clientHandler = new ClientHandler(socket, connectionManager, messageProcessor, fileWriter);
-
                 clientPool.submit(clientHandler);
             }
 

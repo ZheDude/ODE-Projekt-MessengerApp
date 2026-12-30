@@ -40,6 +40,7 @@ public class HeartbeatScheduler {
 
             ChatMessage ping = new ChatMessage(MessageType.PING, "SERVER", "ping", now);
             client.sendMessage(ping);
+            System.out.println("Sent Ping to client: " + client.getSessionID());
         }
     }
 

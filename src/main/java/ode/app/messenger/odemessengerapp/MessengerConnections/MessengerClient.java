@@ -1,4 +1,350 @@
 package ode.app.messenger.odemessengerapp.MessengerConnections;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import ode.app.messenger.odemessengerapp.common.ChatMessage;
+import ode.app.messenger.odemessengerapp.common.MessageType;
+
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.net.Socket;
+import java.util.UUID;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.atomic.AtomicBoolean;
+
 public class MessengerClient {
+    private static final int MAX_MESSAGE_SIZE = 64 * 1024;
+
+    private final String username;
+    private final String host;
+    private final int port;
+
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    private final BlockingQueue<ChatMessage> outgoingMessages =
+            new LinkedBlockingQueue<>();
+
+    private final AtomicBoolean stopping = new AtomicBoolean(false);
+
+    private Socket socket;
+    private DataInputStream input;
+    private DataOutputStream output;
+
+    private Thread readerThread;
+    private Thread writerThread;
+
+    private static final ChatMessage STOP_MESSAGE =
+            new ChatMessage(
+                    MessageType.STOP,
+                    null,
+                    null,
+                    System.currentTimeMillis()
+            );
+
+    public MessengerClient(String username, String host, int port) {
+        this.username = username;
+        this.host = host;
+        this.port = port;
+    }
+    public void connect() {
+
+        try {
+            socket = new Socket(host, port);
+
+            input = new DataInputStream(socket.getInputStream());
+            output = new DataOutputStream(socket.getOutputStream());
+
+            System.out.println(username + " connected!");
+
+            startThreads();
+
+        } catch (IOException e) {
+            System.err.println(
+                    username + " could not connect: " + e.getMessage()
+            );
+        }
+    }
+
+    private void startThreads() {
+
+        readerThread = new Thread(
+                this::readMessages,
+                username + "-Reader"
+        );
+
+        writerThread = new Thread(
+                this::writeMessages,
+                username + "-Writer"
+        );
+
+        writerThread.start();
+        readerThread.start();
+    }
+
+    // --------------------------------------------------
+    // READING
+    // --------------------------------------------------
+
+    private void readMessages() {
+
+        try {
+            while (!stopping.get()) {
+
+                int length = input.readInt();
+
+                if (length <= 0 || length > MAX_MESSAGE_SIZE) {
+                    throw new IOException("Invalid message length");
+                }
+
+                byte[] data = new byte[length];
+                input.readFully(data);
+
+                ChatMessage message =
+                        mapper.readValue(data, ChatMessage.class);
+
+                processMessage(message);
+            }
+
+        } catch (IOException e) {
+
+            if (!stopping.get()) {
+                System.out.println(
+                        username + " lost connection: " + e.getMessage()
+                );
+            }
+
+        } finally {
+            stopFromServer();
+        }
+    }
+
+    private void processMessage(ChatMessage message) {
+
+        if (message == null || message.getType() == null) {
+            return;
+        }
+
+        switch (message.getType()) {
+
+            case PING:
+                System.out.println(username + " received PING");
+                sendPong();
+                break;
+
+            case CHAT_MESSAGE:
+                System.out.println(
+                        "[" + username + "] Message from "
+                                + message.getSenderId()
+                                + ": " + message.getContent()
+                );
+                break;
+
+            case PONG:
+                System.out.println(username + " received PONG");
+                break;
+
+            case DISCONNECT:
+                System.out.println(username + ": Server disconnected us");
+                break;
+
+            case ERROR:
+                System.err.println(
+                        username + " server error: " + message.getContent()
+                );
+                break;
+
+            default:
+                System.out.println(
+                        username + " received: " + message.getType()
+                );
+        }
+    }
+
+    // --------------------------------------------------
+    // WRITING
+    // --------------------------------------------------
+
+    private void writeMessages() {
+
+        try {
+            while (true) {
+
+                ChatMessage message = outgoingMessages.take();
+
+                if (message.getType() == MessageType.STOP) {
+                    break;
+                }
+
+                byte[] data = mapper.writeValueAsBytes(message);
+
+                if (data.length > MAX_MESSAGE_SIZE) {
+                    System.err.println("Message too large!");
+                    continue;
+                }
+
+                output.writeInt(data.length);
+                output.write(data);
+                output.flush();
+            }
+
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+
+        } catch (IOException e) {
+
+            if (!stopping.get()) {
+                System.err.println(
+                        username + " writing failed: " + e.getMessage()
+                );
+            }
+
+        } finally {
+            stopFromServer();
+        }
+    }
+
+    // --------------------------------------------------
+    // SENDING MESSAGES
+    // --------------------------------------------------
+
+    public void sendMessage(String conversationId, String content) {
+
+        if (stopping.get()) {
+            System.err.println(username + " is not connected.");
+            return;
+        }
+
+        ChatMessage message = new ChatMessage(
+                MessageType.CHAT_MESSAGE,
+                UUID.randomUUID().toString(),
+                content,
+                System.currentTimeMillis()
+
+        );
+
+        outgoingMessages.offer(message);
+    }
+
+    private void sendPong() {
+
+        ChatMessage pong = new ChatMessage(
+                MessageType.PONG,
+                null,
+                "pong",
+                System.currentTimeMillis()
+        );
+
+        outgoingMessages.offer(pong);
+    }
+
+    // --------------------------------------------------
+    // DISCONNECT
+    // --------------------------------------------------
+
+    public void disconnect() {
+
+        if (!stopping.compareAndSet(false, true)) {
+            return;
+        }
+
+        System.out.println(username + " disconnecting...");
+
+        // DISCONNECT is sent before STOP because the queue is FIFO.
+        outgoingMessages.offer(
+                new ChatMessage(
+                        MessageType.DISCONNECT,
+                        null,
+                        null,
+                        System.currentTimeMillis()
+                )
+        );
+
+        outgoingMessages.offer(STOP_MESSAGE);
+
+        try {
+            if (writerThread != null) {
+                writerThread.join(2000);
+            }
+
+            closeSocket();
+
+            if (readerThread != null) {
+                readerThread.join(1000);
+            }
+
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            closeSocket();
+        }
+    }
+
+    private void stopFromServer() {
+
+        stopping.set(true);
+        closeSocket();
+
+        if (writerThread != null && writerThread != Thread.currentThread()) {
+            writerThread.interrupt();
+        }
+    }
+
+    private void closeSocket() {
+
+        try {
+            if (socket != null && !socket.isClosed()) {
+                socket.close();
+            }
+        } catch (IOException e) {
+            System.err.println("Error closing socket: " + e.getMessage());
+        }
+    }
+
+    public String getUsername() {
+        return username;
+    }
+
+    public static void main(String[] args) throws InterruptedException {
+
+        MessengerClient clientA = new MessengerClient(
+                "Max",
+                "localhost",
+                8081
+        );
+
+        MessengerClient clientB = new MessengerClient(
+                "Lisa",
+                "localhost",
+                8081
+        );
+
+        MessengerClient clientC = new MessengerClient(
+                "Tom",
+                "localhost",
+                8081
+        );
+
+        // Connect all clients
+        clientA.connect();
+        clientB.connect();
+        clientC.connect();
+
+        Thread.sleep(1000);
+
+        // Send some test messages
+        clientA.sendMessage("test-room", "Hello everyone!");
+        clientB.sendMessage("test-room", "Hey Max!");
+
+        Thread.sleep(1000);
+
+        clientC.sendMessage("test-room", "What's up?");
+
+        // Keep the main thread alive for testing
+        Thread.sleep(10000);
+
+        // Disconnect clients
+        clientA.disconnect();
+        clientB.disconnect();
+        clientC.disconnect();
+    }
 }

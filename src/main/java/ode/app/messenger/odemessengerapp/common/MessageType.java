@@ -1,7 +1,8 @@
 package ode.app.messenger.odemessengerapp.common;
 
 public enum MessageType {
-    CONNECT,
+    LOGIN,
+    LOGIN_SUCCESS,
     CHAT_MESSAGE,
     PING,
     PONG,

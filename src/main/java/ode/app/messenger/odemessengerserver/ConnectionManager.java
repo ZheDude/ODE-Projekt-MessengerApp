@@ -1,30 +1,52 @@
 package ode.app.messenger.odemessengerserver;
 
+import ode.app.messenger.odemessengerapp.common.ChatMessage;
+
 import java.util.Collection;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class ConnectionManager {
 
     private final ConcurrentHashMap
-            <String /*clientID*/, ClientHandler /*ClientHandler*/>
-            clients = new ConcurrentHashMap<>();
+            <String /*sessionID*/, ClientHandler /*ClientHandler*/>
+            sessions = new ConcurrentHashMap<>();
 
-    public void addClient(ClientHandler handler) {
-        clients.put(handler.getClientId(), handler);
+    public void addSession(ClientHandler handler) {
+        sessions.put(handler.getSessionID(), handler);
     }
 
-    public void removeClient(String userID, ClientHandler handler){
-        clients.remove(handler.getClientId(), handler);
+    public void removeSession(ClientHandler handler){
+        sessions.remove(handler.getSessionID(), handler);
+    }
+
+    public ClientHandler getSession(String sessionId) {
+        return sessions.get(sessionId);
+    }
+
+    public ClientHandler getSessionByUserId(String userId) {
+
+        return sessions.values()
+                .stream()
+                .filter(handler ->
+                        userId.equals(handler.getUserId()))
+                .findFirst()
+                .orElse(null);
     }
 
     public Collection<ClientHandler> getAllClients(){
-        return clients.values();
+        return sessions.values();
     }
 
     public void disconnectAll() {
-        for (ClientHandler client : clients.values()) {
+        for (ClientHandler client : sessions.values()) {
             client.disconnect();
         }
-        clients.clear();
+        sessions.clear();
+    }
+
+    public void broadcast(ChatMessage message) {
+        for (ClientHandler client : sessions.values()) {
+            client.sendMessage(message);
+        }
     }
 }

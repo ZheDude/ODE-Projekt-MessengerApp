@@ -34,18 +34,18 @@ public class ClientHandler implements Runnable {
     private volatile boolean running = true;
     private volatile long lastHeartbeat = System.nanoTime();
 
-    public String getClientId() {
-        return clientId;
-    }
 
-    public void updateLastHeartbeat(long timeNow){
+    public void updateLastHeartbeat(long timeNow) {
         this.lastHeartbeat = timeNow;
     }
-    public long getLastHeartbeat(){
+
+    public long getLastHeartbeat() {
         return lastHeartbeat;
     }
 
-    private final String clientId = UUID.randomUUID().toString();
+    private final String sessionID = UUID.randomUUID().toString();
+    private String userId;
+    private String username;
 
     public ClientHandler(Socket socket,
                          ConnectionManager connectionManager,
@@ -60,16 +60,15 @@ public class ClientHandler implements Runnable {
         this.input = new DataInputStream(socket.getInputStream());
         this.output = new DataOutputStream(socket.getOutputStream());
 
-        connectionManager.addClient(this);
+        connectionManager.addSession(this);
     }
 
     @Override
     public void run() {
-
         /*Spaltet die Aufgabe des Lesens und Schreibens in 2 Threads auf.*/
         Thread writerThread = new Thread(
                 this::writeMessages,
-                "Writer-" + clientId
+                "Writer-" + sessionID
         );
 
         writerThread.start();
@@ -87,7 +86,7 @@ public class ClientHandler implements Runnable {
                 messageProcessor.process(message, this);
             }
         } catch (IOException e) {
-            System.out.println("Client getrennt: " + clientId);
+            System.out.println("Client getrennt: " + sessionID);
         } finally {
             disconnect();
 
@@ -118,6 +117,14 @@ public class ClientHandler implements Runnable {
         }
     }
 
+    public void login(String userId, String username) {
+
+        this.userId = userId;
+        this.username = username;
+
+        System.out.println(username + " logged in.");
+    }
+
     public boolean sendMessage(ChatMessage message) {
         return running && outgoingMessages.offer(message);
     }
@@ -128,7 +135,7 @@ public class ClientHandler implements Runnable {
             return;
         }
         running = false;
-        connectionManager.removeClient(clientId, this);
+        connectionManager.removeSession(this);
         try {
             socket.close();
         } catch (IOException e) {
@@ -138,6 +145,18 @@ public class ClientHandler implements Runnable {
 
     @Override
     public String toString() {
-        return this.getClientId();
+        return this.getSessionID();
+    }
+
+    public String getSessionID() {
+        return sessionID;
+    }
+
+    public String getUserId() {
+        return userId;
+    }
+
+    public String getUsername() {
+        return username;
     }
 }
