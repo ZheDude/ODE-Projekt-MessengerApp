@@ -37,6 +37,8 @@ public class MessengerClient {
     private Thread readerThread;
     private Thread writerThread;
 
+    private volatile MessageListener messageListener;
+
     private static final ChatMessage STOP_MESSAGE =
             new ChatMessage(
                     MessageType.STOP,
@@ -50,6 +52,10 @@ public class MessengerClient {
         this.username = user.getUsername();
         this.host = host;
         this.port = port;
+    }
+
+    public void setMessageListener(MessageListener messageListener) {
+        this.messageListener = messageListener;
     }
 
     public void connect() {
@@ -155,6 +161,9 @@ public class MessengerClient {
                                 + message.getSenderId()
                                 + ": " + message.getContent()
                 );
+                if(messageListener != null){
+                    messageListener.onMessageReceived(message);
+                }
                 break;
 
             case DISCONNECT:
@@ -221,15 +230,15 @@ public class MessengerClient {
     // SENDING MESSAGES
     // --------------------------------------------------
 
-    public void sendMessage(String conversationId, String content) {
+    public ChatMessage sendMessage(String conversationId, String content) {
         if (!loggedIn) {
             System.out.println("You are not logged in yet.");
-            return;
+            return null;
         }
 
         if (stopping.get()) {
             System.err.println(username + " is not connected.");
-            return;
+            return null;
         }
 
         ChatMessage message = new ChatMessage(
@@ -241,6 +250,8 @@ public class MessengerClient {
                 content
         );
         outgoingMessages.offer(message);
+
+        return message;
     }
 
     private void sendPong() {

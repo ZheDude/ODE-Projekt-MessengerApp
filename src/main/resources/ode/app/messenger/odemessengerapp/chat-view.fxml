@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.*?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefHeight="600.0" prefWidth="900.0" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="ode.app.messenger.odemessengerapp.ui.ChatController">
+   <top>
+      <HBox prefHeight="100.0" prefWidth="200.0" BorderPane.alignment="CENTER" />
+   </top>
+   <left>
+      <ListView fx:id="chatList" prefHeight="400.0" prefWidth="127.0" BorderPane.alignment="CENTER" />
+   </left>
+   <center>
+      <ScrollPane fx:id="chatScrollPane"
+                  fitToWidth="true"
+                  hbarPolicy="NEVER"
+                  BorderPane.alignment="CENTER">
+
+         <content>
+            <VBox fx:id="messageContainer"
+                  spacing="10.0"
+                  minWidth="0.0">
+
+               <padding>
+                  <Insets top="15.0"
+                          bottom="15.0"
+                          left="15.0"
+                          right="15.0"/>
+               </padding>
+
+            </VBox>
+         </content>
+
+      </ScrollPane>
+   </center>
+   <bottom>
+      <HBox spacing="10.0" alignment="CENTER">
+
+         <padding>
+            <Insets top="15.0"
+                    bottom="15.0"
+                    left="15.0"
+                    right="15.0"/>
+         </padding>
+
+         <TextField fx:id="messageField"
+                    promptText="Nachricht eingeben..."
+                    prefHeight="40.0"
+                    HBox.hgrow="ALWAYS"
+                    onAction="#sendMessage"/>
+
+         <Button text="Senden"
+                 prefHeight="40.0"
+                 prefWidth="110.0"
+                 onAction="#sendMessage"/>
+
+      </HBox>
+   </bottom>
+</BorderPane>
