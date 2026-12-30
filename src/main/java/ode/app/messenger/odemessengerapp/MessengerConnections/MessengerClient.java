@@ -16,6 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class MessengerClient {
     private static final int MAX_MESSAGE_SIZE = 64 * 1024;
 
+    private final String userId;
     private final String username;
     private final String host;
     private final int port;
@@ -26,6 +27,7 @@ public class MessengerClient {
             new LinkedBlockingQueue<>();
 
     private final AtomicBoolean stopping = new AtomicBoolean(false);
+    private volatile boolean loggedIn = false;
 
     private Socket socket;
     private DataInputStream input;
@@ -39,14 +41,16 @@ public class MessengerClient {
                     MessageType.STOP,
                     null,
                     null,
-                    System.currentTimeMillis()
+                    null, null, null
             );
 
-    public MessengerClient(String username, String host, int port) {
+    public MessengerClient(String userId, String username, String host, int port) {
+        this.userId = userId;
         this.username = username;
         this.host = host;
         this.port = port;
     }
+
     public void connect() {
 
         try {
@@ -54,16 +58,25 @@ public class MessengerClient {
 
             input = new DataInputStream(socket.getInputStream());
             output = new DataOutputStream(socket.getOutputStream());
-
-            System.out.println(username + " connected!");
-
             startThreads();
-
+            sendLogin();
         } catch (IOException e) {
             System.err.println(
                     username + " could not connect: " + e.getMessage()
             );
         }
+    }
+
+    private void sendLogin() {
+        ChatMessage login = new ChatMessage(
+                MessageType.LOGIN,
+                null,
+                null,
+                userId,
+                "SERVER",
+                username
+        );
+        outgoingMessages.offer(login);
     }
 
     private void startThreads() {
@@ -126,6 +139,10 @@ public class MessengerClient {
         }
 
         switch (message.getType()) {
+            case LOGIN_SUCCESS:
+                loggedIn = true;
+                System.out.println(username + " logged in successfully!");
+                break;
 
             case PING:
                 System.out.println(username + " received PING");
@@ -209,6 +226,10 @@ public class MessengerClient {
     // --------------------------------------------------
 
     public void sendMessage(String conversationId, String content) {
+        if (!loggedIn) {
+            System.out.println("You are not logged in yet.");
+            return;
+        }
 
         if (stopping.get()) {
             System.err.println(username + " is not connected.");
@@ -218,9 +239,10 @@ public class MessengerClient {
         ChatMessage message = new ChatMessage(
                 MessageType.CHAT_MESSAGE,
                 UUID.randomUUID().toString(),
-                content,
-                System.currentTimeMillis()
-
+                conversationId,
+                null,
+                null,
+                content
         );
 
         outgoingMessages.offer(message);
@@ -231,8 +253,10 @@ public class MessengerClient {
         ChatMessage pong = new ChatMessage(
                 MessageType.PONG,
                 null,
-                "pong",
-                System.currentTimeMillis()
+                null,
+                null,
+                null,
+                "pong"
         );
 
         outgoingMessages.offer(pong);
@@ -255,8 +279,7 @@ public class MessengerClient {
                 new ChatMessage(
                         MessageType.DISCONNECT,
                         null,
-                        null,
-                        System.currentTimeMillis()
+                        null, null, null, null
                 )
         );
 
@@ -305,20 +328,22 @@ public class MessengerClient {
     }
 
     public static void main(String[] args) throws InterruptedException {
-
         MessengerClient clientA = new MessengerClient(
+                "userid-01",
                 "Max",
                 "localhost",
                 8081
         );
 
         MessengerClient clientB = new MessengerClient(
+                "userid-02",
                 "Lisa",
                 "localhost",
                 8081
         );
 
         MessengerClient clientC = new MessengerClient(
+                "userid-03",
                 "Tom",
                 "localhost",
                 8081
@@ -332,12 +357,12 @@ public class MessengerClient {
         Thread.sleep(1000);
 
         // Send some test messages
-        clientA.sendMessage("test-room", "Hello everyone!");
-        clientB.sendMessage("test-room", "Hey Max!");
+        clientA.sendMessage("conversation-001", "Hello everyone!");
+        clientB.sendMessage("conversation-001", "Hey Max!");
 
         Thread.sleep(1000);
 
-        clientC.sendMessage("test-room", "What's up?");
+        clientC.sendMessage("conversation-001", "What's up?");
 
         // Keep the main thread alive for testing
         Thread.sleep(10000);

@@ -38,9 +38,9 @@ public class HeartbeatScheduler {
                 continue;
             }
 
-            ChatMessage ping = new ChatMessage(MessageType.PING, "SERVER", "ping", now);
+            ChatMessage ping = new ChatMessage(MessageType.PING, "SERVER", "ping", "SERVER", client.getUserId(), "ping");
             client.sendMessage(ping);
-            System.out.println("Sent Ping to client: " + client.getSessionID());
+            System.out.println("Sent Ping to client: " + client.getSessionId());
         }
     }
 

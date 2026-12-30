@@ -12,11 +12,11 @@ public class ConnectionManager {
             sessions = new ConcurrentHashMap<>();
 
     public void addSession(ClientHandler handler) {
-        sessions.put(handler.getSessionID(), handler);
+        sessions.put(handler.getSessionId(), handler);
     }
 
     public void removeSession(ClientHandler handler){
-        sessions.remove(handler.getSessionID(), handler);
+        sessions.remove(handler.getSessionId(), handler);
     }
 
     public ClientHandler getSession(String sessionId) {

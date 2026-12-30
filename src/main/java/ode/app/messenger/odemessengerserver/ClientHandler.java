@@ -43,7 +43,7 @@ public class ClientHandler implements Runnable {
         return lastHeartbeat;
     }
 
-    private final String sessionID = UUID.randomUUID().toString();
+    private final String sessionId = UUID.randomUUID().toString();
     private String userId;
     private String username;
 
@@ -68,7 +68,7 @@ public class ClientHandler implements Runnable {
         /*Spaltet die Aufgabe des Lesens und Schreibens in 2 Threads auf.*/
         Thread writerThread = new Thread(
                 this::writeMessages,
-                "Writer-" + sessionID
+                "Writer-" + sessionId
         );
 
         writerThread.start();
@@ -86,7 +86,8 @@ public class ClientHandler implements Runnable {
                 messageProcessor.process(message, this);
             }
         } catch (IOException e) {
-            System.out.println("Client getrennt: " + sessionID);
+            System.out.println(e.getMessage());
+            System.out.println("Client getrennt: " + sessionId);
         } finally {
             disconnect();
 
@@ -106,6 +107,7 @@ public class ClientHandler implements Runnable {
                 if (data.length > MAX_MESSAGE_SIZE) {
                     throw new IOException("Nachricht zu groß");
                 }
+                System.out.println("Message to write: " + message);
                 output.writeInt(data.length);
                 output.write(data);
                 output.flush();
@@ -113,6 +115,8 @@ public class ClientHandler implements Runnable {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (IOException e) {
+            System.err.println("Fehler bei Client " + sessionId + ":");
+            e.printStackTrace();
             this.disconnect();
         }
     }
@@ -145,11 +149,11 @@ public class ClientHandler implements Runnable {
 
     @Override
     public String toString() {
-        return this.getSessionID();
+        return this.getSessionId();
     }
 
-    public String getSessionID() {
-        return sessionID;
+    public String getSessionId() {
+        return sessionId;
     }
 
     public String getUserId() {

@@ -9,6 +9,8 @@ public class ChatMessage {
     private String content;
     private long timestamp;
 
+    public ChatMessage() {
+    }
     public ChatMessage(
             MessageType type,
             String messageId,
