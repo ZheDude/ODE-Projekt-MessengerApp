@@ -7,6 +7,10 @@ import javafx.scene.Node;
 
 import javafx.scene.control.Label;
 
+import java.text.DateFormat;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+
 public class OutgoingMessageBubble extends MessageBubble{
 
     public OutgoingMessageBubble(ChatMessage message){
@@ -14,8 +18,9 @@ public class OutgoingMessageBubble extends MessageBubble{
     }
     @Override
     public Node render() {
-        Label label = new Label(getMessage().getContent());
-
+        long time = System.currentTimeMillis();
+        Date date = new Date(time);
+        Label label = new Label(getMessage().getContent() + "  " +date.getHours()+":"+date.getMinutes());
         label.setMaxWidth(350);
 
         label.setStyle(
